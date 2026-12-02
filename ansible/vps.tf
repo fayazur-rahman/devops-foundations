@@ -26,10 +26,10 @@ provider "aws" {
 
 variable "my_ip_cidr" {
   type        = string
-  description = "Your public IP as /32: the only address allowed to SSH in."
+  description = "Who may SSH in: your ISP's CGNAT range (/24) or one address (/32)."
   validation {
-    condition     = can(cidrhost(var.my_ip_cidr, 0)) && endswith(var.my_ip_cidr, "/32")
-    error_message = "my_ip_cidr must be one address ending in /32, e.g. 203.0.113.7/32."
+    condition     = can(cidrhost(var.my_ip_cidr, 0)) && tonumber(split("/", var.my_ip_cidr)[1]) >= 24
+    error_message = "my_ip_cidr must be a /24 or narrower, e.g. 103.187.95.0/24."
   }
 }
 
