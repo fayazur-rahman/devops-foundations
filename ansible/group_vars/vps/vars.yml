@@ -1,0 +1,9 @@
+---
+# Settings for every server in [vps]. Secrets are in vault.yml, next to this file.
+notes_api_version: v1.1.0
+notes_api_repo: https://github.com/fayazur-rahman/notes-api.git
+notes_api_dir: /opt/apps/notes-api
+notes_api_port: 3000
+notes_api_db_user: notes_app
+notes_api_db_name: notes_db
+notes_api_db_password: "{{ vault_notes_api_db_password }}"

@@ -113,3 +113,100 @@
       ansible.builtin.service:
         name: ssh
         state: restarted
+        
+- name: notes-api
+  hosts: vps
+  become: true
+
+  tasks:
+    - name: Git and Nginx installed
+      ansible.builtin.apt:
+        name:
+          - git
+          - nginx
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: notes-api folders exist
+      ansible.builtin.file:
+        path: "{{ notes_api_dir }}/db-tls"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: notes-api source checked out at {{ notes_api_version }}
+      ansible.builtin.git:
+        repo: "{{ notes_api_repo }}"
+        version: "{{ notes_api_version }}"
+        dest: "{{ notes_api_dir }}/src"
+        depth: 1
+
+    - name: Database TLS certificate exists
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=db
+          -keyout {{ notes_api_dir }}/db-tls/server.key
+          -out {{ notes_api_dir }}/db-tls/server.crt
+        creates: "{{ notes_api_dir }}/db-tls/server.key"
+
+    - name: Only Postgres can read the database TLS key
+      ansible.builtin.file:
+        path: "{{ notes_api_dir }}/db-tls/server.key"
+        owner: "999"
+        group: "999"
+        mode: "0600"
+
+    - name: notes-api settings, secrets included
+      ansible.builtin.template:
+        src: notes-api.env.j2
+        dest: "{{ notes_api_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      diff: false
+
+    - name: notes-api Compose file
+      ansible.builtin.template:
+        src: notes-api-compose.yml.j2
+        dest: "{{ notes_api_dir }}/compose.yaml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: notes-api built and running
+      community.docker.docker_compose_v2:
+        project_src: "{{ notes_api_dir }}"
+        state: present
+
+    - name: Nginx sends traffic to notes-api
+      ansible.builtin.template:
+        src: nginx-notes-api.conf.j2
+        dest: /etc/nginx/sites-available/notes-api.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: notes-api site enabled
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/notes-api.conf
+        dest: /etc/nginx/sites-enabled/notes-api.conf
+        state: link
+      notify: Reload nginx
+
+    - name: Ubuntu's default site disabled
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+    - name: Nginx configuration is valid
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
