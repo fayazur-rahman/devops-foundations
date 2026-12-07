@@ -1,0 +1,76 @@
+---
+# laravel-shop-api: images pulled from ECR, MySQL + Redis next to them, migrations before the switch.
+- name: laravel-shop-api folder exists
+  ansible.builtin.file:
+    path: "{{ laravel_shop_api_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: laravel-shop-api settings, secrets included
+  ansible.builtin.template:
+    src: laravel-shop-api.env.j2
+    dest: "{{ laravel_shop_api_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+
+- name: laravel-shop-api Compose file
+  ansible.builtin.template:
+    src: laravel-shop-api-compose.yml.j2
+    dest: "{{ laravel_shop_api_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Docker on the server may pull from ECR (12-hour token made on your laptop)
+  ansible.builtin.command:
+    cmd: docker login --username AWS --password-stdin {{ laravel_shop_api_registry }}
+    stdin: "{{ lookup('ansible.builtin.pipe', 'aws ecr get-login-password --region us-east-1') }}"
+  changed_when: false
+  no_log: true
+
+- name: MySQL and Redis running and healthy
+  community.docker.docker_compose_v2:
+    project_src: "{{ laravel_shop_api_dir }}"
+    services:
+      - mysql
+      - redis
+    wait: true
+
+- name: Database migrated (one-off container, before the app starts)
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T app php artisan migrate --force
+    chdir: "{{ laravel_shop_api_dir }}"
+  register: migrate
+  changed_when: "'Nothing to migrate' not in migrate.stdout"
+
+- name: Demo products seeded (only when the database was just created or changed)
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T app php artisan db:seed --force
+    chdir: "{{ laravel_shop_api_dir }}"
+  when: migrate is changed
+
+- name: laravel-shop-api running (web, app, worker)
+  community.docker.docker_compose_v2:
+    project_src: "{{ laravel_shop_api_dir }}"
+    state: present
+
+- name: Nginx sends shop traffic to laravel-shop-api
+  ansible.builtin.template:
+    src: nginx-laravel-shop-api.conf.j2
+    dest: /etc/nginx/sites-available/laravel-shop-api.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: laravel-shop-api site enabled
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/laravel-shop-api.conf
+    dest: /etc/nginx/sites-enabled/laravel-shop-api.conf
+    state: link
+  notify: Reload nginx
+

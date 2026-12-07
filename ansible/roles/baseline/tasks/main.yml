@@ -1,0 +1,104 @@
+---
+# The baseline every server gets: a safe login, a firewall, security updates, Docker.
+- name: Deploy user exists
+  ansible.builtin.user:
+    name: deploy
+    shell: /bin/bash
+
+- name: Deploy user can log in with the lab key
+  ansible.posix.authorized_key:
+    user: deploy
+    key: "{{ lookup('ansible.builtin.file', '~/.ssh/vps-lab.pub') }}"
+
+- name: Deploy user may use sudo without a password
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/deploy
+    content: "deploy ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Firewall and update tools installed
+  ansible.builtin.apt:
+    name:
+      - ufw
+      - unattended-upgrades
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Firewall allows SSH, HTTP and HTTPS
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"
+    - "80"
+    - "443"
+
+- name: Firewall on, all other inbound traffic denied
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Security updates install automatically every day
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Docker's signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Docker's package repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.sources
+    content: |
+      Types: deb
+      URIs: https://download.docker.com/linux/ubuntu
+      Suites: noble
+      Components: stable
+      Signed-By: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Docker Engine and the Compose plugin installed
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    update_cache: true
+
+- name: Docker runs now and after every reboot
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: SSH accepts keys only and no root login
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    content: |
+      # Managed by Ansible (site.yml). Hand edits are undone on the next run.
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart ssh
+

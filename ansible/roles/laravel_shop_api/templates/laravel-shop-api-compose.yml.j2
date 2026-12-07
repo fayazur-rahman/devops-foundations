@@ -1,0 +1,70 @@
+# {{ ansible_managed }}
+# Images come from ECR, tag {{ laravel_shop_api_version }}. ${...} values are filled in by Compose from .env.
+name: laravel-shop-api
+
+services:
+  web:
+    image: {{ laravel_shop_api_registry }}/laravel-shop-api-web:{{ laravel_shop_api_version }}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ laravel_shop_api_port }}:80"
+    depends_on:
+      - app
+
+  app:
+    image: {{ laravel_shop_api_registry }}/laravel-shop-api-app:{{ laravel_shop_api_version }}
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - uploads:/var/www/html/storage/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: {{ laravel_shop_api_registry }}/laravel-shop-api-app:{{ laravel_shop_api_version }}
+    restart: unless-stopped
+    command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--timeout=60"]
+    env_file: .env
+    stop_grace_period: 90s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mysql-data:
+  redis-data:
+  uploads:
+

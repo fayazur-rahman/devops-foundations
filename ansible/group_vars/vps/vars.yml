@@ -4,6 +4,17 @@ notes_api_version: v1.1.0
 notes_api_repo: https://github.com/fayazur-rahman/notes-api.git
 notes_api_dir: /opt/apps/notes-api
 notes_api_port: 3000
+notes_api_hostname: notes.test
 notes_api_db_user: notes_app
 notes_api_db_name: notes_db
 notes_api_db_password: "{{ vault_notes_api_db_password }}"
+
+laravel_shop_api_version: "f1efa54"     # ← replace with the tag 4.1 printed
+laravel_shop_api_registry: 689330778407.dkr.ecr.us-east-1.amazonaws.com
+laravel_shop_api_dir: /opt/apps/laravel-shop-api
+laravel_shop_api_port: 8080
+laravel_shop_api_hostname: shop.test
+laravel_shop_api_db_user: shop
+laravel_shop_api_db_name: shop
+laravel_shop_api_db_password: "{{ vault_laravel_shop_api_db_password }}"
+laravel_shop_api_app_key: "{{ vault_laravel_shop_api_app_key }}"
