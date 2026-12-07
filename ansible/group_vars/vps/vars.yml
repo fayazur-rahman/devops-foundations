@@ -9,7 +9,7 @@ notes_api_db_user: notes_app
 notes_api_db_name: notes_db
 notes_api_db_password: "{{ vault_notes_api_db_password }}"
 
-laravel_shop_api_version: "f1efa54"     # ← replace with the tag 4.1 printed
+laravel_shop_api_version: "eb110c0"     # ← replace with the tag 4.1 printed
 laravel_shop_api_registry: 689330778407.dkr.ecr.us-east-1.amazonaws.com
 laravel_shop_api_dir: /opt/apps/laravel-shop-api
 laravel_shop_api_port: 8080
