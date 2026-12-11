@@ -19,3 +19,9 @@ The node image is pinned by digest (from the kind v0.33.0 release notes), so eve
 ## Limits
 All nodes share one laptop: each reports the laptop's full CPU and memory, and if the laptop stops, every node stops.
 Only reachable from this laptop (API server on 127.0.0.1).
+
+## Manifests
+- `pod-hello.yaml`: a bare Pod. Deleted = gone; nothing recreates it. For learning only.
+- `web.yaml`: Deployment `web` (nginx, 4 replicas). Change it here, then `kubectl apply -f k8s/web.yaml`
+  and `kubectl rollout status deployment/web --timeout=120s` (exit 1 = the new version never got ready).
+  Emergency rollback: `kubectl rollout undo deployment/web`, then make this file match again (`kubectl diff -f k8s/web.yaml` exits 0).
