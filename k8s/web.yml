@@ -1,0 +1,22 @@
+# web.yaml: nginx kept at N copies by a Deployment. Change it here, then: kubectl apply -f k8s/web.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+  annotations:
+    kubernetes.io/change-cause: "nginx 1.28-alpine"
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine

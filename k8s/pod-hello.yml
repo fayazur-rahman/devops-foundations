@@ -1,0 +1,11 @@
+# pod-hello.yaml: a bare Pod, to see what happens when nothing owns it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+  labels:
+    app: hello
+spec:
+  containers:
+    - name: nginx
+      image: nginx:1.27-alpine

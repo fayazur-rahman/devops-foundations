@@ -1,0 +1,14 @@
+# web-config.yaml: settings for the web pods, kept outside the image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  labels:
+    app: web
+data:
+  APP_ENV: "lab-v2"
+  index.html: |
+    <!doctype html>
+    <title>web</title>
+    <h1>Hello from the lab cluster v2</h1>
+    <p>Page from the ConfigMap web-config.</p>

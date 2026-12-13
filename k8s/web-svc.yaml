@@ -1,0 +1,15 @@
+# web-svc.yaml: one stable address + name for the pods labelled app=web (inside the cluster).
+apiVersion: v1               # Services are in the core API group, like Pods
+kind: Service
+metadata:
+  name: web                  # this becomes the DNS name: web / web.default / web.default.svc.cluster.local
+  labels:
+    app: web                 # a label ON the Service (for kubectl get -l); not what it selects
+spec:
+  type: ClusterIP            # the default; inside the cluster only
+  selector:
+    app: web                 # WHICH pods: any ready pod with this label is a target
+  ports:
+    - name: http             # a name for this port (useful when there are several)
+      port: 80               # clients connect to web:80
+      targetPort: 80         # forwarded to port 80 in the container (nginx)
