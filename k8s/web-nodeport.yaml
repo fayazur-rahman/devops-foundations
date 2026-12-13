@@ -1,0 +1,16 @@
+# web-nodeport.yaml: the same app=web pods, reachable on port 30080 of EVERY node.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nodeport
+  labels:
+    app: web
+spec:
+  type: NodePort
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80            # inside the cluster: web-nodeport:80 (it's a ClusterIP Service too)
+      targetPort: 80      # container port
+      nodePort: 30080     # on every node's IP

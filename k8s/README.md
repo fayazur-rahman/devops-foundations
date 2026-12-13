@@ -25,3 +25,7 @@ Only reachable from this laptop (API server on 127.0.0.1).
 - `web.yaml`: Deployment `web` (nginx, 4 replicas). Change it here, then `kubectl apply -f k8s/web.yaml`
   and `kubectl rollout status deployment/web --timeout=120s` (exit 1 = the new version never got ready).
   Emergency rollback: `kubectl rollout undo deployment/web`, then make this file match again (`kubectl diff -f k8s/web.yaml` exits 0).
+
+  - `web-svc.yaml`: ClusterIP Service `web` → pods `app=web`, port 80. Inside the cluster: `http://web` (same namespace) or `http://web.default`.
+- `web-nodeport.yaml`: NodePort Service `web-nodeport` → the same pods, port 30080 on every node's IP (`kubectl get nodes -o wide`).
+- `web-config.yaml`: ConfigMap `web-config`. `APP_ENV` reaches the pods as an env var (needs `kubectl rollout restart deployment/web` after a change); `index.html` is mounted as nginx's page (updates by itself within about a minute).
