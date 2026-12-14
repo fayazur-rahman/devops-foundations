@@ -29,3 +29,9 @@ Only reachable from this laptop (API server on 127.0.0.1).
   - `web-svc.yaml`: ClusterIP Service `web` → pods `app=web`, port 80. Inside the cluster: `http://web` (same namespace) or `http://web.default`.
 - `web-nodeport.yaml`: NodePort Service `web-nodeport` → the same pods, port 30080 on every node's IP (`kubectl get nodes -o wide`).
 - `web-config.yaml`: ConfigMap `web-config`. `APP_ENV` reaches the pods as an env var (needs `kubectl rollout restart deployment/web` after a change); `index.html` is mounted as nginx's page (updates by itself within about a minute).
+
+- `web-secret` (Secret, **not in Git**): create it before applying `web.yaml`:
+  `kubectl create secret generic web-secret --from-literal=DB_PASSWORD='<value>'`. The pods get it as env `DB_PASSWORD`.
+- `web.yaml` also sets requests (50m CPU, 32Mi) and limits (250m, 64Mi), a readiness probe (traffic) and a liveness probe (restart), both HTTP on `/`.
+- Rebuild the lab: `kind create cluster --config k8s/kind-lab.yaml`, create `web-secret`, then
+  `kubectl apply -f k8s/web-config.yaml -f k8s/web.yaml -f k8s/web-svc.yaml -f k8s/web-nodeport.yaml`.
