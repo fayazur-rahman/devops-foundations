@@ -6,7 +6,7 @@ metadata:
   labels:
     app: web
   annotations:
-    kubernetes.io/change-cause: "nginx 1.28-alpine + web-config (APP_ENV env, index.html file)"
+    kubernetes.io/change-cause: "nginx 1.28-alpine + web-secret, requests/limits, probes"
 spec:
   replicas: 4
   selector:
@@ -26,6 +26,30 @@ spec:
                 configMapKeyRef:
                   name: web-config
                   key: APP_ENV
+            - name: DB_PASSWORD              # NEW: same shape as APP_ENV...
+              valueFrom:
+                secretKeyRef:                # ...but taken from a Secret
+                  name: web-secret
+                  key: DB_PASSWORD
+          resources:                         # NEW
+            requests:                        # reserved on the node; the scheduler uses these
+              cpu: 50m                       # 5% of one CPU core
+              memory: 32Mi
+            limits:                          # the ceiling, enforced on the node
+              cpu: 250m                      # above it: slowed down
+              memory: 64Mi                   # above it: killed (OOMKilled)
+          readinessProbe:                    # NEW: may this pod get traffic?
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5                 # check every 5 s
+            failureThreshold: 1              # 1 failure = not ready (fast for the lab; 3 is usual)
+          livenessProbe:                     # NEW: is nginx still alive?
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+            failureThreshold: 3              # 3 failures in a row (about 15 s) = restart the container
           volumeMounts:
             - name: page
               mountPath: /usr/share/nginx/html
