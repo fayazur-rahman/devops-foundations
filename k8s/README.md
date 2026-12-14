@@ -35,3 +35,11 @@ Only reachable from this laptop (API server on 127.0.0.1).
 - `web.yaml` also sets requests (50m CPU, 32Mi) and limits (250m, 64Mi), a readiness probe (traffic) and a liveness probe (restart), both HTTP on `/`.
 - Rebuild the lab: `kind create cluster --config k8s/kind-lab.yaml`, create `web-secret`, then
   `kubectl apply -f k8s/web-config.yaml -f k8s/web.yaml -f k8s/web-svc.yaml -f k8s/web-nodeport.yaml`.
+
+  - `whoami.yaml`: test app `whoami` (Deployment, 2 pods + Service). It prints back the request it received.
+- `ingress.yaml`: Ingress `lab` (class `cloud-provider-kind`): `web.lab.test/whoami` → whoami, `web.lab.test/` → web.
+  Needs the controller running on the laptop (it isn't part of the cluster):
+  `docker run -d --rm --name cloud-provider-kind --network host --security-opt label=disable -v /var/run/docker.sock:/var/run/docker.sock registry.k8s.io/cloud-provider-kind/cloud-controller-manager:v0.11.1`
+  (`label=disable`: SELinux would otherwise block the Docker socket: `no supported container runtime found`.)
+  Address: `kubectl get ingress lab`. Test: `curl --resolve web.lab.test:80:<address> http://web.lab.test/`.
+  Stop it after `kind delete cluster`: `docker stop cloud-provider-kind`.
